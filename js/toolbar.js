@@ -1,8 +1,12 @@
 import { setColor, setSize, setBgColor, setIsErasing, setIsPanning, setPaperSize, setOrientation, currentColor, currentBgColor, currentPaperSize, currentOrientation, isDrawing } from './state.js';
-import { canvas, fillBackground, clearCanvas, applyPenStyle, applyEraserStyle, applyPaperSize, nudgePaperSize, PAPER_STEP_PX } from './canvas.js';
-import { saveCurrentPageData } from './pages.js';
+import { canvas, fillBackground, clearCanvas, applyPenStyle, applyEraserStyle, applyPaperSize, nudgePaperSize, PAPER_STEP_PX, setCanvasZoom, fitCanvas, getCanvasDisplayScale } from './canvas.js';
+import { saveCurrentPageData, isPageLoading } from './pages.js';
 import { printCurrentPage } from './print.js';
-import { pushHistory, clearHistory, undo, redo, canUndo, canRedo } from './history.js';
+import { pushHistory, clearHistory, undo, redo, canUndo, canRedo, isRestoring } from './history.js';
+import { showToast } from './ui.js';
+
+const THEME_KEY = 'roughpaper-theme';
+const SUPPORTED_THEMES = new Set(['pearl', 'warm', 'midnight', 'mint']);
 
 function closePanels(...panels) {
   panels.forEach(p => p.classList.remove('open'));
@@ -32,6 +36,9 @@ export function registerToolbarEvents() {
   const undoBtn    = document.getElementById('undo-btn');
   const redoBtn    = document.getElementById('redo-btn');
   const toolbar    = document.getElementById('toolbar');
+  const zoomOut    = document.getElementById('zoom-out');
+  const zoomFit    = document.getElementById('zoom-fit');
+  const zoomIn     = document.getElementById('zoom-in');
 
   const widthMinus  = document.getElementById('paper-width-minus');
   const widthPlus   = document.getElementById('paper-width-plus');
@@ -52,11 +59,21 @@ export function registerToolbarEvents() {
     [widthMinus, widthPlus, heightMinus, heightPlus].forEach((btn) => { btn.disabled = !isFixed; });
     widthValue.textContent  = isFixed ? `${canvas.width}px` : '—';
     heightValue.textContent = isFixed ? `${canvas.height}px` : '—';
+    [zoomOut, zoomFit, zoomIn].forEach((btn) => { btn.disabled = !isFixed; });
   }
   syncPaperPanel();
 
+  function canMutateCanvas() {
+    if (isRestoring() || isPageLoading()) {
+      showToast('Please wait for the current canvas operation to finish.');
+      return false;
+    }
+    return true;
+  }
+
   // Resizing the canvas invalidates undo snapshots taken at the old size
   function onPaperChanged() {
+    fitCanvas();
     syncPaperPanel();
     saveCurrentPageData();
     clearHistory();
@@ -79,8 +96,15 @@ export function registerToolbarEvents() {
 
   function positionPanel(panel) {
     const tbRect = toolbar.getBoundingClientRect();
-    panel.style.top  = `${tbRect.bottom + 10}px`;
-    panel.style.left = `${tbRect.left + tbRect.width / 2}px`;
+    if (window.innerWidth <= 600) {
+      panel.style.top = 'auto';
+      panel.style.bottom = `${window.innerHeight - tbRect.top + 10}px`;
+      panel.style.left = '50%';
+    } else {
+      panel.style.bottom = 'auto';
+      panel.style.top  = `${tbRect.bottom + 10}px`;
+      panel.style.left = `${tbRect.left + tbRect.width / 2}px`;
+    }
   }
 
   // Colour button — toggle colour panel
@@ -112,6 +136,7 @@ export function registerToolbarEvents() {
   // Paper size options
   document.querySelectorAll('.paper-size-opt').forEach((opt) => {
     opt.addEventListener('click', () => {
+      if (!canMutateCanvas()) return;
       setPaperSize(opt.dataset.size);
       applyPaperSize(currentPaperSize, currentOrientation);
       onPaperChanged();
@@ -121,7 +146,7 @@ export function registerToolbarEvents() {
   // Orientation options
   document.querySelectorAll('.orientation-opt').forEach((opt) => {
     opt.addEventListener('click', () => {
-      if (opt.disabled) return;
+      if (opt.disabled || !canMutateCanvas()) return;
       setOrientation(opt.dataset.orientation);
       applyPaperSize(currentPaperSize, currentOrientation);
       onPaperChanged();
@@ -130,18 +155,22 @@ export function registerToolbarEvents() {
 
   // Custom width/height steppers — nudge the current fixed paper size
   widthMinus.addEventListener('click', () => {
+    if (!canMutateCanvas()) return;
     nudgePaperSize('width', -PAPER_STEP_PX);
     onPaperChanged();
   });
   widthPlus.addEventListener('click', () => {
+    if (!canMutateCanvas()) return;
     nudgePaperSize('width', PAPER_STEP_PX);
     onPaperChanged();
   });
   heightMinus.addEventListener('click', () => {
+    if (!canMutateCanvas()) return;
     nudgePaperSize('height', -PAPER_STEP_PX);
     onPaperChanged();
   });
   heightPlus.addEventListener('click', () => {
+    if (!canMutateCanvas()) return;
     nudgePaperSize('height', PAPER_STEP_PX);
     onPaperChanged();
   });
@@ -150,6 +179,7 @@ export function registerToolbarEvents() {
   printBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     closePanels(colorPanel, penPanel, paperPanel);
+    if (!canMutateCanvas()) return;
     printCurrentPage();
   });
 
@@ -221,10 +251,15 @@ export function registerToolbarEvents() {
 
   // Clear button
   document.getElementById('clear-btn').addEventListener('click', () => {
+    if (!canMutateCanvas()) return;
     pushHistory();
     clearCanvas();
     applyPenStyle();
     saveCurrentPageData();
+    showToast('Canvas cleared', {
+      label: 'Undo',
+      run: () => undo(saveCurrentPageData),
+    });
   });
 
   // Undo / redo
@@ -237,6 +272,39 @@ export function registerToolbarEvents() {
   }
   syncHistoryButtons();
   document.addEventListener('historychange', syncHistoryButtons);
+
+  function syncZoom({ detail: { scale } }) {
+    zoomFit.textContent = `${Math.round(scale * 100)}%`;
+  }
+  document.addEventListener('zoomchange', syncZoom);
+  zoomOut.addEventListener('click', () => {
+    setCanvasZoom(Math.max(0.1, getCanvasDisplayScale() - 0.1));
+  });
+  zoomIn.addEventListener('click', () => {
+    setCanvasZoom(Math.min(2.5, getCanvasDisplayScale() + 0.1));
+  });
+  zoomFit.addEventListener('click', () => fitCanvas());
+
+  function applyTheme(theme, persist = true) {
+    const selected = SUPPORTED_THEMES.has(theme) ? theme : 'pearl';
+    document.body.dataset.theme = selected;
+    document.querySelectorAll('.theme-opt').forEach((option) => {
+      option.classList.toggle('active', option.dataset.theme === selected);
+      option.setAttribute('aria-pressed', String(option.dataset.theme === selected));
+    });
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, selected); } catch { /* private mode */ }
+    }
+  }
+
+  try {
+    applyTheme(localStorage.getItem(THEME_KEY) || 'pearl', false);
+  } catch {
+    applyTheme('pearl', false);
+  }
+  document.querySelectorAll('.theme-opt').forEach((option) => {
+    option.addEventListener('click', () => applyTheme(option.dataset.theme));
+  });
 
   // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo. Skipped while a text
   // field (e.g. the page-rename input) has focus so its native undo still works.
@@ -256,6 +324,7 @@ export function registerToolbarEvents() {
 
   // Export button — composite CSS bg + canvas strokes into a single image
   document.getElementById('export-btn').addEventListener('click', () => {
+    if (!canMutateCanvas()) return;
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = canvas.width;
     tempCanvas.height = canvas.height;
@@ -298,6 +367,7 @@ export function registerToolbarEvents() {
     document.querySelectorAll('.bg-chip').forEach((c) => {
       c.classList.toggle('active', c.dataset.color === page.bgColor);
     });
+    fitCanvas();
     syncPaperPanel();
   });
 }

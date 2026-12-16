@@ -1,4 +1,5 @@
-const CACHE_NAME = 'roughpaper-v7';
+const APP_VERSION = '2.0.0';
+const CACHE_NAME = `roughpaper-v${APP_VERSION}`;
 const ASSETS = [
   '/',
   '/index.html',
@@ -17,6 +18,7 @@ const ASSETS = [
   '/js/tabs.js',
   '/js/toolbar.js',
   '/js/pwa.js',
+  '/js/ui.js',
   '/pwa/manifest.json'
 ];
 
@@ -37,9 +39,41 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(event.request).then(cached => cached || caches.match('/index.html')))
+    );
+    return;
+  }
+
+  if (['script', 'style', 'manifest'].includes(event.request.destination)) {
+    event.respondWith(
+      fetch(event.request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then(res => res || fetch(event.request).then(fetchRes => {
-      return caches.open(CACHE_NAME).then(cache => { cache.put(event.request, fetchRes.clone()); return fetchRes; });
-    })).catch(()=> caches.match('/index.html'))
+    caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+      }
+      return response;
+    })).catch(() => caches.match('/index.html'))
   );
 });

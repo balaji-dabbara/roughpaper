@@ -10,15 +10,17 @@ const toggleBtn = document.getElementById('sidebar-toggle');
 const COLLAPSED_KEY = 'roughpaper-sidebar-collapsed';
 
 export function initSidebarToggle() {
-  if (localStorage.getItem(COLLAPSED_KEY) === 'true') {
-    document.body.classList.add('sidebar-collapsed');
-  }
+  try {
+    if (localStorage.getItem(COLLAPSED_KEY) === 'true') {
+      document.body.classList.add('sidebar-collapsed');
+    }
+  } catch { /* private mode */ }
 
   const canvasArea = document.getElementById('canvas-area');
 
   toggleBtn.addEventListener('click', () => {
     const collapsed = document.body.classList.toggle('sidebar-collapsed');
-    localStorage.setItem(COLLAPSED_KEY, String(collapsed));
+    try { localStorage.setItem(COLLAPSED_KEY, String(collapsed)); } catch { /* private mode */ }
     // Wait for the CSS transition to finish before resizing the canvas
     canvasArea.addEventListener('transitionend', () => {
       window.dispatchEvent(new Event('resize'));
@@ -96,6 +98,7 @@ export function renderSidebar() {
       del.setAttribute('aria-label', 'Delete ' + page.label);
       del.addEventListener('click', e => {
         e.stopPropagation();
+        if (!window.confirm(`Delete “${page.label}”? This cannot be undone.`)) return;
         deletePage(page.id);
         renderSidebar();
       });

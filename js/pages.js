@@ -1,6 +1,7 @@
 import { ctx, canvas, fillBackground, applyPenStyle, applyEraserStyle, applyPaperSize, setCanvasDimensions } from './canvas.js';
-import { clearHistory } from './history.js';
+import { clearHistory, isRestoring } from './history.js';
 import { setBgColor, currentBgColor, setPaperSize, currentPaperSize, setOrientation, currentOrientation, isErasing } from './state.js';
+import { showToast } from './ui.js';
 
 export const MAX_PAGES = 10;
 
@@ -9,26 +10,43 @@ const ACTIVE_KEY = 'roughpaper-activepage';
 
 let pages        = [];
 let activePageId = null;
+let pageLoadToken = 0;
+let pageLoading = false;
 
 function newPage(id, index) {
   return {
-    id, label: `Page ${index}`, bgColor: '#1a1a1a', canvasData: null,
+    id, label: `Page ${index}`, bgColor: '#fef9f0', canvasData: null,
     paperSize: 'a3', orientation: 'portrait', paperWidth: null, paperHeight: null,
   };
 }
 
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    showToast('Browser storage is unavailable. Changes will not survive a reload.');
+    return null;
+  }
+}
+
 export function initPages() {
-  const saved = localStorage.getItem(PAGES_KEY);
+  const saved = readStorage(PAGES_KEY);
   if (saved) {
-    try { pages = JSON.parse(saved); } catch { pages = [newPage(1, 1)]; }
+    try {
+      const parsed = JSON.parse(saved);
+      pages = Array.isArray(parsed) ? parsed.filter(isValidPage) : [];
+    } catch {
+      pages = [];
+    }
+    if (!pages.length) pages = [newPage(1, 1)];
   } else {
     // Migrate from old single-canvas storage
-    const oldBg   = localStorage.getItem('roughpaper-bgcolor') || '#1a1a1a';
-    const oldData = localStorage.getItem('roughpaper-canvas')  || null;
+    const oldBg   = readStorage('roughpaper-bgcolor') || '#fef9f0';
+    const oldData = readStorage('roughpaper-canvas')  || null;
     pages = [{ id: 1, label: 'Page 1', bgColor: oldBg, canvasData: oldData, paperSize: 'a3', orientation: 'portrait', paperWidth: null, paperHeight: null }];
   }
 
-  const savedId = localStorage.getItem(ACTIVE_KEY);
+  const savedId = readStorage(ACTIVE_KEY);
   const parsed  = savedId ? Number(savedId) : null;
   activePageId  = (parsed && pages.find(p => p.id === parsed))
     ? parsed
@@ -38,12 +56,19 @@ export function initPages() {
 export function getPages()        { return pages; }
 export function getActivePageId() { return activePageId; }
 export function canAddPage()      { return pages.length < MAX_PAGES; }
+export function isPageLoading()   { return pageLoading; }
+
+function isValidPage(page) {
+  return page && Number.isFinite(page.id) && typeof page.label === 'string';
+}
 
 function persistPages() {
   try {
     localStorage.setItem(PAGES_KEY,  JSON.stringify(pages));
     localStorage.setItem(ACTIVE_KEY, String(activePageId));
-  } catch { /* quota exceeded — fail silently */ }
+  } catch {
+    showToast('Storage is full. Export your drawing before closing this tab.');
+  }
 }
 
 export function renamePage(id, newLabel) {
@@ -63,11 +88,19 @@ export function saveCurrentPageData() {
   // can composite it 1:1 without stretching/distorting the image.
   page.paperWidth  = canvas.width;
   page.paperHeight = canvas.height;
-  try { page.canvasData = canvas.toDataURL(); } catch { /* fail silently */ }
+  try {
+    page.canvasData = canvas.toDataURL();
+  } catch {
+    showToast('This drawing could not be saved. Export a copy before continuing.');
+  }
   persistPages();
 }
 
 function applyPageToCanvas(page) {
+  if (!page) return;
+  const token = ++pageLoadToken;
+  pageLoading = true;
+  canvas.setAttribute('aria-busy', 'true');
   // Undo snapshots belong to the previous page's bitmap
   clearHistory();
   setBgColor(page.bgColor);
@@ -84,12 +117,24 @@ function applyPageToCanvas(page) {
   if (page.canvasData) {
     const img   = new Image();
     img.onload  = () => {
+      if (token !== pageLoadToken) return;
       ctx.drawImage(img, 0, 0);
       isErasing ? applyEraserStyle() : applyPenStyle();
+      pageLoading = false;
+      canvas.removeAttribute('aria-busy');
+    };
+    img.onerror = () => {
+      if (token !== pageLoadToken) return;
+      pageLoading = false;
+      canvas.removeAttribute('aria-busy');
+      isErasing ? applyEraserStyle() : applyPenStyle();
+      showToast('This page could not be restored. The saved image may be damaged.');
     };
     img.src = page.canvasData;
   } else {
     isErasing ? applyEraserStyle() : applyPenStyle();
+    pageLoading = false;
+    canvas.removeAttribute('aria-busy');
   }
   // Notify other modules (e.g. toolbar) that a new page is now active
   document.dispatchEvent(new CustomEvent('pageloaded', { detail: { page } }));
@@ -102,6 +147,7 @@ export function loadActivePage() {
 
 export function switchPage(id) {
   if (id === activePageId) return;
+  if (pageLoading || isRestoring()) return false;
   saveCurrentPageData();
   activePageId = id;
   persistPages();
@@ -110,6 +156,7 @@ export function switchPage(id) {
 
 export function addPage() {
   if (!canAddPage()) return null;
+  if (pageLoading || isRestoring()) return null;
   saveCurrentPageData();
   const maxId = pages.reduce((m, p) => Math.max(m, p.id), 0);
   const newId = maxId + 1;
@@ -123,10 +170,10 @@ export function addPage() {
 
 export function deletePage(id) {
   if (pages.length <= 1) return false;
+  if (pageLoading || isRestoring()) return false;
   const idx = pages.findIndex(p => p.id === id);
   if (idx === -1) return false;
   pages.splice(idx, 1);
-  pages.forEach((p, i) => { p.label = `Page ${i + 1}`; });
   if (activePageId === id) {
     activePageId = pages[Math.min(idx, pages.length - 1)].id;
     applyPageToCanvas(pages.find(p => p.id === activePageId));

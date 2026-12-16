@@ -1,4 +1,5 @@
 import { canvas, ctx } from './canvas.js';
+import { showToast } from './ui.js';
 
 // Undo/redo for the active page, as a stack of canvas snapshots.
 // The canvas is raster, so each step is a PNG data URL of the whole bitmap
@@ -22,10 +23,12 @@ export function isRestoring() { return restoring; }
 
 // Call immediately before any change to the canvas pixels.
 export function pushHistory() {
+  if (restoring) return false;
   undoStack.push(canvas.toDataURL());
   if (undoStack.length > MAX_STEPS) undoStack.shift();
   redoStack = [];
   notify();
+  return true;
 }
 
 // Snapshots are only valid for the bitmap they were taken from, so history
@@ -36,7 +39,7 @@ export function clearHistory() {
   notify();
 }
 
-function restore(dataUrl, onDone) {
+function restore(dataUrl, commit, onDone) {
   restoring = true;
   notify();
   const img = new Image();
@@ -48,6 +51,7 @@ function restore(dataUrl, onDone) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
     ctx.restore();
+    commit();
     restoring = false;
     notify();
     onDone?.();
@@ -55,18 +59,27 @@ function restore(dataUrl, onDone) {
   img.onerror = () => {
     restoring = false;
     notify();
+    showToast('The canvas change could not be restored. Your current drawing is unchanged.');
   };
   img.src = dataUrl;
 }
 
 export function undo(onDone) {
   if (!canUndo()) return;
-  redoStack.push(canvas.toDataURL());
-  restore(undoStack.pop(), onDone);
+  const target = undoStack[undoStack.length - 1];
+  const current = canvas.toDataURL();
+  restore(target, () => {
+    undoStack.pop();
+    redoStack.push(current);
+  }, onDone);
 }
 
 export function redo(onDone) {
   if (!canRedo()) return;
-  undoStack.push(canvas.toDataURL());
-  restore(redoStack.pop(), onDone);
+  const target = redoStack[redoStack.length - 1];
+  const current = canvas.toDataURL();
+  restore(target, () => {
+    redoStack.pop();
+    undoStack.push(current);
+  }, onDone);
 }

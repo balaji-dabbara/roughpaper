@@ -323,6 +323,18 @@
         <button class="bg-chip" data-color="#1a1a1a" style="background:#1a1a1a" title="Black" aria-label="Black"></button>
       </div>
     </div>
+    <div class="panel-sep"></div>
+    <div class="panel-section">
+      <div class="panel-label">
+        <span>Workspace theme</span>
+      </div>
+      <div id="theme-options" role="group" aria-label="Workspace theme">
+        <button class="theme-opt active" data-theme="pearl"><span class="theme-preview theme-preview-pearl"></span>Pearl</button>
+        <button class="theme-opt" data-theme="warm"><span class="theme-preview theme-preview-warm"></span>Warm</button>
+        <button class="theme-opt" data-theme="midnight"><span class="theme-preview theme-preview-midnight"></span>Midnight</button>
+        <button class="theme-opt" data-theme="mint"><span class="theme-preview theme-preview-mint"></span>Mint</button>
+      </div>
+    </div>
   </div>
 
   <div id="paper-panel">
@@ -411,6 +423,14 @@
   <div id="canvas-area">
     <canvas id="canvas"></canvas>
   </div>
+
+  <div id="zoom-controls" class="glass-surface" role="group" aria-label="Canvas zoom">
+    <button id="zoom-out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+    <button id="zoom-fit" class="zoom-value" aria-label="Fit page to view" title="Fit page to view">Fit</button>
+    <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+  </div>
+
+  <div id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Install prompt modal -->
   <div id="install-modal" class="install-modal" hidden>

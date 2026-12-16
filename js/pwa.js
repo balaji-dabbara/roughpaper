@@ -1,4 +1,6 @@
 // PWA helper: register service worker and present a custom install modal
+import { showToast } from './ui.js';
+
 let deferredPrompt = null;
 
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -46,6 +48,17 @@ window.addEventListener('appinstalled', () => {
 
 // Register service worker
 if ('serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  if (hadController) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      showToast('A new Rough Paper version is ready.', {
+        label: 'Reload',
+        clearOnHistoryChange: false,
+        timeout: 12000,
+        run: () => window.location.reload(),
+      });
+    });
+  }
   navigator.serviceWorker.register('/sw.js').then(reg => {
     console.log('Service worker registered', reg.scope);
   }).catch(err => {

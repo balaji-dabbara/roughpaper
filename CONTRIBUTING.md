@@ -35,11 +35,16 @@ Then open `http://localhost:3000` (or the printed URL) in your browser.
   | `js/state.js` | Shared state mutations |
   | `js/canvas.js` | Canvas/context operations |
   | `js/storage.js` | Persistence |
+  | `js/history.js` | Undo/redo snapshot lifecycle |
   | `js/drawing.js` | Draw logic & input events |
   | `js/toolbar.js` | Toolbar UI events |
+  | `js/ui.js` | Shared notifications |
+  | `js/pages.js` | Multi-page state and persistence |
   | `js/main.js` | Initialisation only |
 - Write clean, readable code. Comment only where intent isn't obvious.
 - Test your changes manually in at least one modern browser before opening a PR.
+- For UI changes, test both desktop and a 390px-wide mobile viewport, including keyboard focus.
+- Keep `APP_VERSION` in `sw.js` and `version` in `pwa/manifest.json` in sync when releasing cached app changes.
 
 ## Reporting bugs
 
