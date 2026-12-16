@@ -1,9 +1,9 @@
 // Shared drawing state. Consumers import the live bindings directly;
 // mutations must go through the setters so all modules see the same value.
 
-export let currentColor = '#ffffff';
+export let currentColor = '#1a1a1a';
 export let currentSize = 4;
-export let currentBgColor = '#1a1a1a';
+export let currentBgColor = '#fef9f0';
 export let currentPaperSize = 'a3';
 export let currentOrientation = 'portrait';
 export let isDrawing = false;

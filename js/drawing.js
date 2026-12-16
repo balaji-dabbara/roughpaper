@@ -6,20 +6,22 @@ import {
   setIsDrawing, setLastPos,
 } from './state.js';
 import { applyPenStyle, applyEraserStyle } from './canvas.js';
-import { saveCurrentPageData } from './pages.js';
+import { saveCurrentPageData, isPageLoading } from './pages.js';
 import { pushHistory, isRestoring } from './history.js';
 
 function getPos(e) {
   const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
   if (e.touches) {
     return {
-      x: e.touches[0].clientX - rect.left,
-      y: e.touches[0].clientY - rect.top,
+      x: (e.touches[0].clientX - rect.left) * scaleX,
+      y: (e.touches[0].clientY - rect.top) * scaleY,
     };
   }
   return {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top,
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY,
   };
 }
 
@@ -30,7 +32,7 @@ function getRawPos(e) {
 
 function startDraw(e) {
   // A stroke started mid-restore would be painted over when the restore lands
-  if (isRestoring()) return;
+  if (isRestoring() || isPageLoading()) return;
   setIsDrawing(true);
   if (isPanning) {
     const { x, y } = getRawPos(e);
@@ -59,6 +61,7 @@ function draw(e) {
   if (isPanning) {
     const { x, y } = getRawPos(e);
     canvas.parentElement.scrollLeft += lastX - x;
+    canvas.parentElement.scrollTop += lastY - y;
     setLastPos(x, y);
     return;
   }

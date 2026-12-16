@@ -4,6 +4,7 @@ export const canvas = document.getElementById('canvas');
 export const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
 export const CANVAS_WIDTH = 5000;
+let canvasZoom = null;
 
 // Standard paper sizes in CSS px at 96 DPI, portrait orientation.
 // Kept as pixel dimensions (rather than mm/in) so the canvas can size to
@@ -47,7 +48,10 @@ export function applyEraserStyle() {
 
 export function resizeCanvas() {
   // Fixed paper sizes ignore window resizes — only the infinite canvas tracks it
-  if (currentPaperSize !== 'infinite') return;
+  if (currentPaperSize !== 'infinite') {
+    updateCanvasDisplaySize();
+    return;
+  }
   // Snapshot strokes before resize clears the canvas
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const area = canvas.parentElement;
@@ -56,6 +60,8 @@ export function resizeCanvas() {
   ctx.putImageData(imageData, 0, 0);
   applyPenStyle();
   area.classList.remove('fixed-page');
+  canvas.style.width = '';
+  canvas.style.height = '';
 }
 
 // Sets the canvas pixel dimensions directly, preserving existing strokes
@@ -68,6 +74,7 @@ function resizeCanvasTo(width, height) {
   ctx.putImageData(imageData, 0, 0);
   applyPenStyle();
   canvas.parentElement.classList.toggle('fixed-page', currentPaperSize !== 'infinite');
+  updateCanvasDisplaySize();
 }
 
 // Resizes the canvas to a named paper size (or back to the infinite scroll
@@ -99,4 +106,44 @@ export function nudgePaperSize(dimension, delta) {
   const width  = dimension === 'width'  ? clamp(canvas.width + delta)  : canvas.width;
   const height = dimension === 'height' ? clamp(canvas.height + delta) : canvas.height;
   resizeCanvasTo(width, height);
+}
+
+export function setCanvasZoom(zoom) {
+  canvasZoom = zoom;
+  updateCanvasDisplaySize();
+  return getCanvasDisplayScale();
+}
+
+export function fitCanvas() {
+  canvasZoom = null;
+  updateCanvasDisplaySize();
+  return getCanvasDisplayScale();
+}
+
+export function getCanvasDisplayScale() {
+  if (currentPaperSize === 'infinite' || !canvas.width) return 1;
+  const displayedWidth = parseFloat(canvas.style.width);
+  return Number.isFinite(displayedWidth) ? displayedWidth / canvas.width : 1;
+}
+
+export function updateCanvasDisplaySize() {
+  if (currentPaperSize === 'infinite') {
+    canvas.style.width = '';
+    canvas.style.height = '';
+    return 1;
+  }
+
+  const area = canvas.parentElement;
+  const horizontalPadding = window.innerWidth <= 600 ? 28 : 80;
+  const verticalPadding = window.innerWidth <= 600 ? 28 : 72;
+  const fitScale = Math.min(
+    1,
+    Math.max(1, area.clientWidth - horizontalPadding) / canvas.width,
+    Math.max(1, area.clientHeight - verticalPadding) / canvas.height,
+  );
+  const scale = Math.max(0.1, canvasZoom ?? fitScale);
+  canvas.style.width = `${Math.round(canvas.width * scale)}px`;
+  canvas.style.height = `${Math.round(canvas.height * scale)}px`;
+  document.dispatchEvent(new CustomEvent('zoomchange', { detail: { scale } }));
+  return scale;
 }

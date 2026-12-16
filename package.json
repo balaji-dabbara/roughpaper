@@ -1,5 +1,13 @@
 {
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
   "dependencies": {
     "jimp": "^1.6.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }
