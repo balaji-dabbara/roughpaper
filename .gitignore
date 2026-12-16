@@ -2,3 +2,6 @@ node_modules/
 windows-store/
 android-store/
 PUBLISHING.md
+node_modules/
+test-results/
+playwright-report/

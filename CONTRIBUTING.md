@@ -42,7 +42,7 @@ Then open `http://localhost:3000` (or the printed URL) in your browser.
   | `js/pages.js` | Multi-page state and persistence |
   | `js/main.js` | Initialisation only |
 - Write clean, readable code. Comment only where intent isn't obvious.
-- Test your changes manually in at least one modern browser before opening a PR.
+- Run `npm test` and manually test your changes in at least one modern browser before opening a PR.
 - For UI changes, test both desktop and a 390px-wide mobile viewport, including keyboard focus.
 - Keep `APP_VERSION` in `sw.js` and `version` in `pwa/manifest.json` in sync when releasing cached app changes.
 

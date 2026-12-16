@@ -70,6 +70,18 @@ Service workers and the install flow require HTTPS OR `localhost`. Recommended s
 4. To test offline: enable "Offline" in DevTools → Network and reload — app should still load from cache.
 5. To test install flow: either accept the browser install prompt or click the app's install button (modal will appear when `beforeinstallprompt` fires).
 
+## Automated browser tests
+
+The Playwright suite validates drawing history, multi-page persistence, themes, mobile canvas scaling, and PWA metadata.
+
+```bash
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Use `npm run test:headed` to watch the tests in a browser. The CI workflow runs the same suite for pull requests and pushes to `main`.
+
 ## Developer notes
 
 - This repo is primarily client-side; Node is not required to run the app in the browser.
