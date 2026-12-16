@@ -7,6 +7,9 @@ export const MAX_PAGES = 10;
 
 const PAGES_KEY  = 'roughpaper-pages';
 const ACTIVE_KEY = 'roughpaper-activepage';
+const PAPER_SIZES = new Set(['infinite', 'a3', 'a4', 'a5', 'letter', 'legal']);
+const ORIENTATIONS = new Set(['portrait', 'landscape']);
+const MAX_DIMENSION = 5000;
 
 let pages        = [];
 let activePageId = null;
@@ -34,7 +37,13 @@ export function initPages() {
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
-      pages = Array.isArray(parsed) ? parsed.filter(isValidPage) : [];
+      pages = Array.isArray(parsed) ? parsed.map((page, index) => normalizePage(page, index)).filter(Boolean) : [];
+      const ids = new Set();
+      pages = pages.filter(page => {
+        if (ids.has(page.id)) return false;
+        ids.add(page.id);
+        return true;
+      });
     } catch {
       pages = [];
     }
@@ -58,8 +67,30 @@ export function getActivePageId() { return activePageId; }
 export function canAddPage()      { return pages.length < MAX_PAGES; }
 export function isPageLoading()   { return pageLoading; }
 
-function isValidPage(page) {
-  return page && Number.isFinite(page.id) && typeof page.label === 'string';
+function normalizeDimension(value) {
+  return Number.isFinite(value) && value >= 100 && value <= MAX_DIMENSION ? value : null;
+}
+
+function normalizePage(page, index = 0) {
+  if (!page || !Number.isFinite(page.id) || page.id < 1) return null;
+  const label = typeof page.label === 'string' ? page.label.trim().slice(0, 24) : '';
+  const bgColor = typeof page.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(page.bgColor)
+    ? page.bgColor
+    : '#fef9f0';
+  const canvasData = typeof page.canvasData === 'string' && page.canvasData.startsWith('data:image/')
+    ? page.canvasData
+    : null;
+
+  return {
+    id: Math.floor(page.id),
+    label: label || `Page ${index + 1}`,
+    bgColor,
+    canvasData,
+    paperSize: PAPER_SIZES.has(page.paperSize) ? page.paperSize : 'a3',
+    orientation: ORIENTATIONS.has(page.orientation) ? page.orientation : 'portrait',
+    paperWidth: normalizeDimension(page.paperWidth),
+    paperHeight: normalizeDimension(page.paperHeight),
+  };
 }
 
 function persistPages() {

@@ -35,3 +35,51 @@ export function showToast(message, action) {
   region.appendChild(toast);
   window.setTimeout(() => toast.remove(), action?.timeout ?? 4200);
 }
+
+export function createModalController(modal, { open, close, isOpen, initialFocus }) {
+  let previousFocus = null;
+
+  function focusableElements() {
+    return [...modal.querySelectorAll(
+      'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    )].filter(element => element.offsetParent !== null);
+  }
+
+  function handleKeydown(event) {
+    if (!isOpen()) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      controller.close();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const focusable = focusableElements();
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  const controller = {
+    open() {
+      previousFocus = document.activeElement;
+      open();
+      requestAnimationFrame(() => (initialFocus?.() || focusableElements()[0])?.focus());
+    },
+    close() {
+      close();
+      previousFocus?.focus();
+      previousFocus = null;
+    },
+  };
+
+  document.addEventListener('keydown', handleKeydown);
+  return controller;
+}

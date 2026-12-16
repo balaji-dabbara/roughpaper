@@ -360,12 +360,16 @@ body.sidebar-collapsed #canvas-area {
 }
 
 .page-card-preview {
+  display: block;
+  padding: 0;
+  border: 0;
   width: 100%;
   aspect-ratio: 3 / 4;
   border-radius: 3px;
   overflow: hidden;
   box-shadow: 2px 3px 10px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.15);
   position: relative;
+  cursor: pointer;
 }
 
 .page-card.active .page-card-preview {
@@ -1028,7 +1032,7 @@ body.sidebar-collapsed #canvas-area {
 }
 
 /* ── Mobile Layout ── */
-@media (max-width: 600px) {
+@media (max-width: 900px) {
   #topbar {
     height: auto;
     flex-direction: row;
@@ -1720,7 +1724,7 @@ a:focus-visible,
   outline-offset: 3px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 900px) {
   #topbar {
     height: 60px;
     padding: 8px 12px;
