@@ -1,29 +1,57 @@
 // PWA helper: register service worker and present a custom install modal
-import { showToast } from './ui.js';
+import { createModalController, showToast } from './ui.js';
 
 let deferredPrompt = null;
+let installModal;
+
+function getInstallDismissed() {
+  try {
+    return localStorage.getItem('pwa-install-dismissed');
+  } catch {
+    return null;
+  }
+}
+
+function setInstallDismissed() {
+  try {
+    localStorage.setItem('pwa-install-dismissed', '1');
+  } catch { /* private mode */ }
+}
+
+function clearInstallDismissed() {
+  try {
+    localStorage.removeItem('pwa-install-dismissed');
+  } catch { /* private mode */ }
+}
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
   // don't annoy users who dismissed before
-  if (localStorage.getItem('pwa-install-dismissed')) return;
+  if (getInstallDismissed()) return;
   showInstallModal();
 });
 
 function showInstallModal() {
   const modal = document.getElementById('install-modal');
   if (!modal) return;
-  modal.hidden = false;
 
   const installBtn = document.getElementById('install-btn');
   const dismissBtn = document.getElementById('dismiss-btn');
   const closeBtn = document.getElementById('install-close');
 
   const doHide = (dismiss) => {
-    modal.hidden = true;
-    if (dismiss) localStorage.setItem('pwa-install-dismissed', '1');
+    installModal.close();
+    if (dismiss) setInstallDismissed();
   };
+
+  installModal = createModalController(modal, {
+    open: () => { modal.hidden = false; },
+    close: () => { modal.hidden = true; },
+    isOpen: () => !modal.hidden,
+    initialFocus: () => installBtn,
+  });
+  installModal.open();
 
   const onInstall = async () => {
     if (!deferredPrompt) return;
@@ -40,9 +68,9 @@ function showInstallModal() {
 
 // Clean up when app is installed
 window.addEventListener('appinstalled', () => {
-  localStorage.removeItem('pwa-install-dismissed');
+  clearInstallDismissed();
   const modal = document.getElementById('install-modal');
-  if (modal) modal.hidden = true;
+  if (modal) installModal?.close();
   console.log('Rough Paper installed');
 });
 

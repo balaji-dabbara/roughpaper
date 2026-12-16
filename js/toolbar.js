@@ -3,7 +3,7 @@ import { canvas, fillBackground, clearCanvas, applyPenStyle, applyEraserStyle, a
 import { saveCurrentPageData, isPageLoading } from './pages.js';
 import { printCurrentPage } from './print.js';
 import { pushHistory, clearHistory, undo, redo, canUndo, canRedo, isRestoring } from './history.js';
-import { showToast } from './ui.js';
+import { createModalController, showToast } from './ui.js';
 
 const THEME_KEY = 'roughpaper-theme';
 const SUPPORTED_THEMES = new Set(['pearl', 'warm', 'midnight', 'mint']);
@@ -96,7 +96,7 @@ export function registerToolbarEvents() {
 
   function positionPanel(panel) {
     const tbRect = toolbar.getBoundingClientRect();
-    if (window.innerWidth <= 600) {
+    if (window.innerWidth <= 900) {
       panel.style.top = 'auto';
       panel.style.bottom = `${window.innerHeight - tbRect.top + 10}px`;
       panel.style.left = '50%';
@@ -343,10 +343,16 @@ export function registerToolbarEvents() {
   const aboutPanel = document.getElementById('about-panel');
   const aboutClose = document.getElementById('about-close');
 
-  aboutBtn.addEventListener('click', () => aboutPanel.classList.add('open'));
-  aboutClose.addEventListener('click', () => aboutPanel.classList.remove('open'));
+  const aboutModal = createModalController(aboutPanel, {
+    open: () => aboutPanel.classList.add('open'),
+    close: () => aboutPanel.classList.remove('open'),
+    isOpen: () => aboutPanel.classList.contains('open'),
+    initialFocus: () => aboutClose,
+  });
+  aboutBtn.addEventListener('click', () => aboutModal.open());
+  aboutClose.addEventListener('click', () => aboutModal.close());
   aboutPanel.addEventListener('click', (e) => {
-    if (e.target === aboutPanel) aboutPanel.classList.remove('open');
+    if (e.target === aboutPanel) aboutModal.close();
   });
 
   // Close floating panels on outside click

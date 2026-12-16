@@ -64,13 +64,13 @@ export function renderSidebar() {
     const card = document.createElement('div');
     card.className = 'page-card' + (page.id === activeId ? ' active' : '');
     card.dataset.id = page.id;
-    card.setAttribute('role', 'button');
-    card.setAttribute('tabindex', '0');
-    card.setAttribute('aria-label', page.label);
 
-    const preview = document.createElement('div');
+    const preview = document.createElement('button');
+    preview.type = 'button';
     preview.className = 'page-card-preview';
     preview.style.backgroundColor = page.bgColor || '#1a1a1a';
+    preview.setAttribute('aria-label', `Open ${page.label}`);
+    preview.setAttribute('aria-current', page.id === activeId ? 'page' : 'false');
     if (page.canvasData) {
       const img = document.createElement('img');
       img.src = page.canvasData;
@@ -84,11 +84,26 @@ export function renderSidebar() {
     label.className = 'page-card-label';
     label.textContent = page.label;
     label.title = 'Double-click to rename';
+    label.tabIndex = 0;
+    label.setAttribute('role', 'button');
+    label.setAttribute('aria-label', `Rename ${page.label}`);
     label.addEventListener('dblclick', e => {
       e.stopPropagation();
       startRename(page, label);
     });
+    label.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        startRename(page, label);
+      }
+    });
     card.appendChild(label);
+    preview.addEventListener('click', () => {
+      if (page.id !== getActivePageId()) {
+        switchPage(page.id);
+        renderSidebar();
+      }
+    });
 
     if (pages.length > 1) {
       const del = document.createElement('button');
@@ -104,16 +119,6 @@ export function renderSidebar() {
       });
       card.appendChild(del);
     }
-
-    card.addEventListener('click', () => {
-      if (page.id !== getActivePageId()) {
-        switchPage(page.id);
-        renderSidebar();
-      }
-    });
-    card.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
-    });
 
     sidebar.appendChild(card);
   });

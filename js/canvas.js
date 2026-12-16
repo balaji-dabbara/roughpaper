@@ -134,8 +134,8 @@ export function updateCanvasDisplaySize() {
   }
 
   const area = canvas.parentElement;
-  const horizontalPadding = window.innerWidth <= 600 ? 28 : 80;
-  const verticalPadding = window.innerWidth <= 600 ? 28 : 72;
+  const horizontalPadding = window.innerWidth <= 900 ? 28 : 80;
+  const verticalPadding = window.innerWidth <= 900 ? 28 : 72;
   const fitScale = Math.min(
     1,
     Math.max(1, area.clientWidth - horizontalPadding) / canvas.width,

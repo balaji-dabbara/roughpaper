@@ -90,7 +90,7 @@ Use `npm run test:headed` to watch the tests in a browser. The CI workflow runs 
 
 ## Release notes
 
-### 2.0.0
+### 2.0.1
 
 - Added a custom glassy, fluent-inspired visual system with Pearl, Warm, Midnight and Mint themes. The app uses native HTML, CSS and JavaScript; it does not depend on a Fluent UI package.
 - Redesigned desktop and mobile workspaces, including a frosted page rail, glass panels and a mobile bottom toolbar.
@@ -98,7 +98,9 @@ Use `npm run test:headed` to watch the tests in a browser. The CI workflow runs 
 - Corrected drawing coordinates when the canvas is visually scaled and enabled two-axis panning.
 - Hardened undo/redo so restoration is atomic and destructive operations cannot race an active restore.
 - Added clear-with-undo feedback, storage warnings, page-load guards, safer saved-page validation and delete confirmation.
-- Updated the PWA release to `2.0.0`, with network-first application assets and an explicit reload prompt after an installed app receives a new service worker.
+- Removed the unused image-processing dependency and its vulnerable transitive packages.
+- Fixed tablet header overlap, corrupt saved-page normalization, accessible page controls and modal keyboard behavior.
+- Updated the PWA release to `2.0.1`, with network-first application assets and an explicit reload prompt after an installed app receives a new service worker.
 
 ## Contributing
 

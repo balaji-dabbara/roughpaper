@@ -1,4 +1,5 @@
 import { getPages, getActivePageId, saveCurrentPageData } from './pages.js';
+import { showToast } from './ui.js';
 
 // Matches the 96 DPI assumption PAPER_SIZES (canvas.js) is defined at, so
 // the printed sheet comes out at the same physical size as the paper preset.
@@ -22,7 +23,10 @@ function compositePageImage(page) {
     if (!page.canvasData) { finish(); return; }
     const img = new Image();
     img.onload  = () => { tctx.drawImage(img, 0, 0, width, height); finish(); };
-    img.onerror = finish;
+    img.onerror = () => {
+      showToast('The saved page image could not be printed. Only the background was generated.');
+      finish();
+    };
     img.src = page.canvasData;
   });
 }
